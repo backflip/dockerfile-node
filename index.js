@@ -2,9 +2,7 @@
 
 import fs from 'node:fs'
 import process from 'node:process'
-
-import yargs from 'yargs'
-import { hideBin } from 'yargs/helpers'
+import { parseArgs } from 'node:util'
 
 import { GDF, defaults } from './gdf.js'
 import './fly.js'
@@ -16,173 +14,215 @@ try {
 } catch {
 }
 
-// parse command line for options
-const options = yargs((hideBin(process.argv)))
-  .usage('$0 [args]')
-  .epilog('Options are saved between runs into package.json. more info:\n https://github.com/fly-apps/dockerfile-node#readme')
-  .option('alpine', {
+const yargsOptions = {
+  alpine: {
     describe: 'use alpine as base image',
     type: 'boolean'
-  })
-  .option('build', {
+  },
+  build: {
     describe: 'if set to "defer" will run build at deploy time',
     type: 'string'
-  })
-  .option('bun', {
+  },
+  bun: {
     describe: 'use bun instead of node',
     type: 'boolean'
-  })
-  .option('cmd', {
+  },
+  cmd: {
     describe: 'CMD to be used in the Dockerfile',
     type: 'string'
-  })
-  .option('cache', {
+  },
+  cache: {
     describe: 'use build caching to speed up builds',
     type: 'string'
-  })
-  .option('defer-build', {
+  },
+  'defer-build': {
     describe: 'if true, run build at deploy time',
     type: 'boolean'
-  })
-  .option('dev', {
+  },
+  dev: {
     describe: 'install devDependencies in production',
     type: 'boolean'
-  })
-  .option('distroless', {
+  },
+  distroless: {
     describe: 'use base image from gcr.io/distroless',
     type: 'boolean'
-  })
-  .option('entrypoint', {
+  },
+  entrypoint: {
     describe: 'ENTRYPOINT to be used in the Dockerfile',
     type: 'string'
-  })
-  .option('force', {
+  },
+  force: {
     describe: 'force overwrite of existing files',
     type: 'boolean'
-  })
-  .option('ignore-scripts', {
+  },
+  'ignore-scripts': {
     alias: 'i',
     describe: 'ignore scripts',
     type: 'boolean'
-  })
-  .option('legacy-peer-deps', {
+  },
+  'legacy-peer-deps': {
     describe: 'ignore peer dependencies',
     type: 'boolean'
-  })
-  .option('litefs', {
+  },
+  litefs: {
     describe: 'configure and enable litefs',
     type: 'boolean'
-  })
-  .option('litestream', {
+  },
+  litestream: {
     describe: 'configure and enable litestream',
     type: 'boolean'
-  })
-  .option('link', {
+  },
+  link: {
     describe: 'use COPY --link whenever possible',
     type: 'boolean'
-  })
-  .option('nginx-root', {
+  },
+  'nginx-root': {
     describe: 'Root directory containing static files to be served by nginx',
     type: 'string'
-  })
-  .option('port', {
+  },
+  port: {
     describe: 'expose port',
     type: 'integer'
-  })
-  .option('skip', {
+  },
+  skip: {
     describe: 'skip overwrite of existing files',
     type: 'boolean'
-  })
-  .option('swap', {
+  },
+  swap: {
     alias: 's',
     describe: 'allocate swap space (eg. 1G, 1GiB, 1024M)',
     type: 'string'
-  })
-  .option('windows', {
+  },
+  windows: {
     alias: 'w',
-    describe: 'make Dockerfile work for Windows users that may have set `git config --global core.autocrlf true`',
+    describe:
+      'make Dockerfile work for Windows users that may have set `git config --global core.autocrlf true`',
     type: 'boolean'
-  })
-
-  .option('add-base', {
+  },
+  'add-base': {
     describe: 'additional packages to install for both build and deploy',
     type: 'array'
-  })
-  .option('add-build', {
+  },
+  'add-build': {
     describe: 'additional packages to install for use during build',
     type: 'array'
-  })
-  .option('add-deploy', {
+  },
+  'add-deploy': {
     alias: 'add',
     describe: 'additional packages to install for for deployment',
     type: 'array'
-  })
-  .option('remove-base', {
+  },
+  'remove-base': {
     describe: 'remove from list of base packages',
     type: 'array'
-  })
-  .option('remove-build', {
+  },
+  'remove-build': {
     describe: 'remove from list of build packages',
     type: 'array'
-  })
-  .option('remove-deploy', {
+  },
+  'remove-deploy': {
     alias: 'remove',
     describe: 'remove from list of deploy packages',
     type: 'array'
-  })
-
-  .option('env-base', {
+  },
+  'env-base': {
     describe: 'additional environment variables for both build and deploy',
     type: 'array'
-  })
-  .option('env-build', {
+  },
+  'env-build': {
     describe: 'additional environment variables for use during build',
     type: 'array'
-  })
-  .option('env-deploy', {
+  },
+  'env-deploy': {
     alias: 'env',
     describe: 'additional environment variables to set for deployment',
     type: 'array'
-  })
-
-  .option('arg-base', {
+  },
+  'arg-base': {
     alias: 'arg',
     describe: 'additional build arguments for both build and deploy',
     type: 'array'
-  })
-  .option('arg-build', {
+  },
+  'arg-build': {
     describe: 'additional build arguments for use during build',
     type: 'array'
-  })
-  .option('arg-deploy', {
+  },
+  'arg-deploy': {
     describe: 'additional build arguments to set for deployment',
     type: 'array'
-  })
-
-  .option('instructions-base', {
+  },
+  'instructions-base': {
     describe: 'additional instructions to add to the base stage',
     type: 'string'
-  })
-  .option('instructions-build', {
+  },
+  'instructions-build': {
     describe: 'additional instructions to add to the build stage',
     type: 'string'
-  })
-  .option('instructions-deploy', {
+  },
+  'instructions-deploy': {
     alias: 'instructions',
     describe: 'additional instructions to add to the deploy stage',
     type: 'string'
-  })
-
-  .option('mount-secret', {
+  },
+  'mount-secret': {
     describe: 'list of secrets to mount during the build step',
     type: 'array'
-  })
-  .option('unmount-secret', {
+  },
+  'unmount-secret': {
     describe: 'remove secret from the list to mount during the build step',
     type: 'array'
-  })
+  }
+}
 
-  .parse()
+function prepareParseArgsOptions(yargsOptions) {
+  return Object.entries(yargsOptions).reduce((acc, [key, value]) => {
+    const { type: yargsType, alias } = value
+    const type = ['string', 'boolean'].includes(yargsType) ? yargsType : 'string'
+    const multiple = yargsType === 'array'
+    const option = {
+      type,
+      ...(multiple
+        ? { multiple }
+        : undefined)
+    }
+
+    if (alias) {
+      if (alias.length === 1) {
+        option.short = alias
+      } else {
+        acc[alias] = option
+      }
+    }
+
+    acc[key] = option
+
+    return acc
+  }, {})
+}
+
+function transformParseArgsValues(values) {
+  const camelCase = str => str.replace(/[^a-zA-Z]+(.)/g, (match, char) => char.toUpperCase())
+
+  return Object.entries(values).reduce((acc, [key, value]) => {
+    const alias = yargsOptions[key]?.alias || Object.entries(yargsOptions).find(([, value]) => value.alias === key)?.[0]
+
+    if (alias && alias.length > 1) {
+      acc[camelCase(alias)] = value
+    }
+
+    acc[camelCase(key)] = value
+
+    return acc
+  }, {})
+}
+
+const {
+  values
+} = parseArgs({
+  options: prepareParseArgsOptions(yargsOptions)
+})
+
+const options = transformParseArgsValues(values)
 
 // parse and update package.json for default options
 let save = false
